@@ -1,0 +1,1374 @@
+From 78cf68de7a5d6d73853a2e2a88df4dc468e745ea Mon Sep 17 00:00:00 2001
+From: chetan-nmd <chetan@novelmicrodevices.com>
+Date: Wed, 3 Dec 2025 15:24:42 -0800
+Subject: [PATCH] Custom linux-variscite changes: DTS, camera, ISI, QDMA, SCU,
+ EASRC, etc.
+
+---
+ .../imx8mp-var-dart-dt8mcustomboard.dts       | 157 +++++-
+ arch/arm64/boot/dts/freescale/imx8mp.dtsi     |   7 +-
+ drivers/clk/imx/clk-pll14xx.c                 |   4 +-
+ drivers/dma/fsl-dpaa2-qdma/dpaa2-qdma.c       |   0
+ drivers/firmware/imx/scu-pd.c                 |   0
+ drivers/gpu/drm/imx/imx8mp-ldb.c              |   8 +-
+ drivers/media/i2c/ov5640.c                    | 523 +++++++++++++++++-
+ drivers/staging/media/imx/imx8-isi-cap.c      |  21 +-
+ drivers/staging/media/imx/imx8-isi-fmt.c      |   9 +
+ .../staging/media/imx/imx8-mipi-csi2-sam.c    |  31 +-
+ include/uapi/linux/hx280enc.h                 |   0
+ sound/soc/fsl/fsl_easrc_m2m.c                 |   0
+ 12 files changed, 702 insertions(+), 58 deletions(-)
+ mode change 100755 => 100644 drivers/dma/fsl-dpaa2-qdma/dpaa2-qdma.c
+ mode change 100755 => 100644 drivers/firmware/imx/scu-pd.c
+ mode change 100755 => 100644 include/uapi/linux/hx280enc.h
+ mode change 100755 => 100644 sound/soc/fsl/fsl_easrc_m2m.c
+
+diff --git a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard.dts b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard.dts
+index 48e771501a89..5bfd9371ad06 100644
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard.dts
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard.dts
+@@ -95,30 +95,60 @@ backlight: backlight {
+ 		default-brightness-level = <80>;
+ 	};
+ 
++	//panel {
++	//	compatible = "sgd,gktw70sdae4se", "panel-lvds";
++	//	backlight = <&backlight>;
++	//	width-mm = <153>;
++	//	height-mm = <87>;
++	//	label = "gktw70sdae4se";
++	//	data-mapping = "jeida-24";
++	//	status = "okay";
++	//
++	//	panel-timing {
++	//		clock-frequency = <33000000>;
++	//		hactive = <800>;
++	//		vactive = <480>;
++	//		hback-porch = <40>;
++	//		hfront-porch = <40>;
++	//		vback-porch = <29>;
++	//		vfront-porch = <13>;
++	//		hsync-len = <48>;
++	//		vsync-len = <3>;
++	//		hsync-active = <0>;
++	//		vsync-active = <0>;
++	//		de-active = <1>;
++	//	};
++	//	port {
++	//		panel_in: endpoint {
++	//			remote-endpoint = <&lvds_out>;
++	//		};
++	//	};
++	//};
++
+ 	panel {
+-		compatible = "sgd,gktw70sdae4se", "panel-lvds";
++		compatible = "multi-inno,MI0500APT-1CP", "panel-lvds";
+ 		backlight = <&backlight>;
+-		width-mm = <153>;
+-		height-mm = <87>;
+-		label = "gktw70sdae4se";
++		width-mm = <110>;
++		height-mm = <62>;
++		label = "MI0500APT-1CP";
+ 		data-mapping = "jeida-24";
+ 		status = "okay";
+-
++		
+ 		panel-timing {
+-			clock-frequency = <33000000>;
+-			hactive = <800>;
+-			vactive = <480>;
+-			hback-porch = <40>;
+-			hfront-porch = <40>;
+-			vback-porch = <29>;
+-			vfront-porch = <13>;
+-			hsync-len = <48>;
+-			vsync-len = <3>;
++			clock-frequency = <54000000>;
++			hactive = <720>;
++			vactive = <1280>;
++			hback-porch = <18>;
++			hfront-porch = <8>;
++			vback-porch = <18>;
++			vfront-porch = <8>;
++			hsync-len = <2>;
++			vsync-len = <2>;
+ 			hsync-active = <0>;
+ 			vsync-active = <0>;
+ 			de-active = <1>;
+ 		};
+-
++	
+ 		port {
+ 			panel_in: endpoint {
+ 				remote-endpoint = <&lvds_out>;
+@@ -126,6 +156,38 @@ panel_in: endpoint {
+ 		};
+ 	};
+ 
++	// panel {
++	//	compatible = "sitronix,st7262", "panel-lvds";
++	//	backlight = <&backlight>;
++	//	width-mm = <108>;
++	//	height-mm = <65>;
++	//	label = "strx7262";
++	//	data-mapping = "vesa-24";
++	//
++	//	status = "okay";
++	//
++	//	panel-timing {
++	//		clock-frequency = <25000000>;
++	//		hactive = <800>;
++	//		vactive = <480>;
++	//		hback-porch = <8>;
++	//		hfront-porch = <8>;
++	//		vback-porch = <8>;
++	//		vfront-porch = <8>;
++	//		hsync-len = <4>;
++	//		vsync-len = <4>;
++	//		hsync-active = <0>;
++	//		vsync-active = <0>;
++	//		de-active = <1>;
++	//	};
++	//
++	//	port {
++	//		panel_in: endpoint {
++	//			remote-endpoint = <&lvds_out>;
++	//		};
++	//	};
++	//};
++
+ 	can0_osc: can0_osc {
+ 		compatible = "fixed-clock";
+ 		#clock-cells = <0>;
+@@ -229,9 +291,9 @@ typec_dr_sw: endpoint {
+ 		};
+ 	};
+ 
+-	ov5640_mipi0: ov5640_mipi@3c {
+-		compatible = "ovti,ov5640";
+-		reg = <0x3c>;
++	Bolt521_mipi0: Bolt521_mipi@3c {
++		compatible = "Vadzo,Bolt521";
++		reg = <0x36>;
+ 		clocks = <&clk IMX8MP_CLK_IPP_DO_CLKO2>;
+ 		clock-names = "xclk";
+ /* Disabled CLKO2, since DART-MX8MP camera expansion board uses
+@@ -251,9 +313,10 @@ ov5640_mipi0: ov5640_mipi@3c {
+ 		status = "okay";
+ 
+ 		port {
+-			ov5640_mipi_0_ep: endpoint {
++			Bolt521_mipi_0_ep: endpoint {
+ 				remote-endpoint = <&mipi_csi0_ep>;
+ 				data-lanes = <1 2>;
++				clock-noncontinuous;
+ 				clock-lanes = <0>;
+ 			};
+ 		};
+@@ -272,21 +335,55 @@ rtc@68 {
+ 	};
+ 
+ 	/* Capacitive touch controller */
+-	ft5x06_ts: ft5x06_ts@38 {
+-		compatible = "edt,edt-ft5206";
+-		reg = <0x38>;
++	// ft5x06_ts: ft5x06_ts@38 {
++	//	compatible = "edt,edt-ft5206";
++	//	reg = <0x38>;
++	//	pinctrl-names = "default";
++	//	pinctrl-0 = <&pinctrl_captouch>;
++	//	reset-gpios = <&pca6408_2 4 GPIO_ACTIVE_LOW>;
++	//	interrupt-parent = <&gpio1>;
++	//	interrupts = <14 IRQ_TYPE_EDGE_FALLING>;
++	//	touchscreen-size-x = <800>;
++	//	touchscreen-size-y = <480>;
++	//	touchscreen-inverted-x;
++	//	touchscreen-inverted-y;
++	//	wakeup-source;
++	//	status = "okay";
++	//};
++
++	//goodix-gt911@5d {
++	//	compatible = "goodix,gt911";
++	//	reg = <0x5d>;
++	//	pinctrl-names = "default";
++	//	pinctrl-0 = <&pinctrl_captouch>;
++	//	reset-gpios = <&pca6408_2 4 GPIO_ACTIVE_LOW>;
++	//	interrupt-parent = <&gpio1>;
++	//	interrupts = <14 IRQ_TYPE_EDGE_FALLING>;
++	//	touchscreen-size-x = <800>;
++	//	touchscreen-size-y = <480>;
++		//touchscreen-inverted-x;
++		//touchscreen-inverted-y;
++	//	wakeup-source;
++	//	status = "okay";
++	//};
++
++	goodix-gt967@5d {
++		compatible = "goodix,gt967";
++		reg = <0x5d>;
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&pinctrl_captouch>;
+ 		reset-gpios = <&pca6408_2 4 GPIO_ACTIVE_LOW>;
+ 		interrupt-parent = <&gpio1>;
+ 		interrupts = <14 IRQ_TYPE_EDGE_FALLING>;
+-		touchscreen-size-x = <800>;
+-		touchscreen-size-y = <480>;
+-		touchscreen-inverted-x;
+-		touchscreen-inverted-y;
++		touchscreen-size-x = <720>;
++		touchscreen-size-y = <1280>;
++		// touchscreen-inverted-x;
++		// touchscreen-inverted-y;
+ 		wakeup-source;
+ 		status = "okay";
+ 	};
++
++
+ };
+ 
+ &i2c3 {
+@@ -413,6 +510,7 @@ &ldb {
+ 
+ 	lvds-channel@0 {
+ 		fsl,data-mapping = "jeida";
++		//fsl,data-mapping = "spwg";
+ 		fsl,data-width = <24>;
+ 		status = "okay";
+ 
+@@ -560,10 +658,11 @@ &mipi_csi_0 {
+ 	port@0 {
+ 		reg = <0>;
+ 		mipi_csi0_ep: endpoint {
+-			remote-endpoint = <&ov5640_mipi_0_ep>;
++			remote-endpoint = <&Bolt521_mipi_0_ep>;
+ 			data-lanes = <2>;
+-			csis-hs-settle = <6>;
+-			csis-clk-settle = <2>;
++			csis-hs-settle = <5>;
++			csis-clk-settle = <0>;
++			clock-noncontinuous;
+ 			csis-wclk;
+ 		};
+ 	};
+diff --git a/arch/arm64/boot/dts/freescale/imx8mp.dtsi b/arch/arm64/boot/dts/freescale/imx8mp.dtsi
+index 593b0c6ae72f..2ebed100b13a 100644
+--- a/arch/arm64/boot/dts/freescale/imx8mp.dtsi
++++ b/arch/arm64/boot/dts/freescale/imx8mp.dtsi
+@@ -690,13 +690,16 @@ clk: clock-controller@30380000 {
+ 							 <&clk IMX8MP_SYS_PLL1_800M>;
+ 				assigned-clock-rates = <0>, <0>,
+ 						       <1000000000>,
++						       <980000000>,
+ 						       <800000000>,
+ 						       <500000000>,
+ 						       <400000000>,
+ 						       <800000000>,
+ 						       <393216000>,
+-						       <361267200>,
+-						       <1039500000>;
++							   <756000000>;
++						       //<1039500000>;
++						       //<361267200>;
++						       //<352000000>;
+ 			};
+ 
+ 			src: reset-controller@30390000 {
+diff --git a/drivers/clk/imx/clk-pll14xx.c b/drivers/clk/imx/clk-pll14xx.c
+index 2ec7154c7a95..758c1e072431 100644
+--- a/drivers/clk/imx/clk-pll14xx.c
++++ b/drivers/clk/imx/clk-pll14xx.c
+@@ -59,11 +59,13 @@ static const struct imx_pll14xx_rate_table imx_pll1416x_tbl[] = {
+ 
+ static const struct imx_pll14xx_rate_table imx_pll1443x_tbl[] = {
+ 	PLL_1443X_RATE(1039500000U, 173, 2, 1, 16384),
++	PLL_1443X_RATE(980000000U, 245, 3, 1, 0),
+ 	PLL_1443X_RATE(650000000U, 325, 3, 2, 0),
+ 	PLL_1443X_RATE(594000000U, 198, 2, 2, 0),
+ 	PLL_1443X_RATE(519750000U, 173, 2, 2, 16384),
+ 	PLL_1443X_RATE(393216000U, 262, 2, 3, 9437),
+-	PLL_1443X_RATE(361267200U, 361, 3, 3, 17511),
++	PLL_1443X_RATE(756000000U, 252, 4, 1, 0),
++	PLL_1443X_RATE(352000000U, 88, 3, 1, 0),
+ };
+ 
+ struct imx_pll14xx_clk imx_1443x_pll = {
+diff --git a/drivers/dma/fsl-dpaa2-qdma/dpaa2-qdma.c b/drivers/dma/fsl-dpaa2-qdma/dpaa2-qdma.c
+old mode 100755
+new mode 100644
+diff --git a/drivers/firmware/imx/scu-pd.c b/drivers/firmware/imx/scu-pd.c
+old mode 100755
+new mode 100644
+diff --git a/drivers/gpu/drm/imx/imx8mp-ldb.c b/drivers/gpu/drm/imx/imx8mp-ldb.c
+index e3f5c5e6e842..625270242b7a 100644
+--- a/drivers/gpu/drm/imx/imx8mp-ldb.c
++++ b/drivers/gpu/drm/imx/imx8mp-ldb.c
+@@ -190,10 +190,10 @@ imx8mp_ldb_encoder_atomic_check(struct drm_encoder *encoder,
+ 	 * Due to limited video PLL frequency points on i.MX8mp,
+ 	 * we do mode fixup here in case any mode is unsupported.
+ 	 */
+-	if (ldb->dual)
+-		mode->clock = mode->clock > 100000 ? 148500 : 74250;
+-	else
+-		mode->clock = 74250;
++	//if (ldb->dual)
++	//	mode->clock = mode->clock > 100000 ? 148500 : 74250;
++	//else
++	//	mode->clock = 74250;
+ 
+ 	return 0;
+ }
+diff --git a/drivers/media/i2c/ov5640.c b/drivers/media/i2c/ov5640.c
+index bb61650a0eb7..f2b73686c724 100644
+--- a/drivers/media/i2c/ov5640.c
++++ b/drivers/media/i2c/ov5640.c
+@@ -3,12 +3,12 @@
+  * Copyright (C) 2011-2013 Freescale Semiconductor, Inc. All Rights Reserved.
+  * Copyright (C) 2014-2017 Mentor Graphics Inc.
+  */
+-
+ #include <linux/clk.h>
+ #include <linux/clk-provider.h>
+ #include <linux/clkdev.h>
+ #include <linux/ctype.h>
+ #include <linux/delay.h>
++#include <linux/firmware.h>
+ #include <linux/device.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/i2c.h>
+@@ -25,11 +25,13 @@
+ #include <media/v4l2-fwnode.h>
+ #include <media/v4l2-subdev.h>
+ 
++#define INCLUDE_AUTOFOCUS 1
++
+ /* min/typical/max system clock (xclk) frequencies */
+ #define OV5640_XCLK_MIN  6000000
+ #define OV5640_XCLK_MAX 54000000
+ 
+-#define OV5640_NATIVE_WIDTH		2624
++#define OV5640_NATIVE_WIDTH			2624
+ #define OV5640_NATIVE_HEIGHT		1964
+ #define OV5640_PIXEL_ARRAY_TOP		14
+ #define OV5640_PIXEL_ARRAY_LEFT		16
+@@ -44,7 +46,11 @@
+ 
+ #define OV5640_LINK_RATE_MAX		490000000U
+ 
++#define OV5640_REG_SYS_RESET00		0x3000
++#define OV5640_REG_SYS_RESET01		0x3001
+ #define OV5640_REG_SYS_RESET02		0x3002
++#define OV5640_REG_SYS_CLOCK_ENABLE00	0x3004
++#define OV5640_REG_SYS_CLOCK_ENABLE01	0x3005
+ #define OV5640_REG_SYS_CLOCK_ENABLE02	0x3006
+ #define OV5640_REG_SYS_CTRL0		0x3008
+ #define OV5640_REG_SYS_CTRL0_SW_PWDN	0x42
+@@ -55,12 +61,20 @@
+ #define OV5640_REG_PAD_OUTPUT_ENABLE01	0x3017
+ #define OV5640_REG_PAD_OUTPUT_ENABLE02	0x3018
+ #define OV5640_REG_PAD_OUTPUT00		0x3019
++#define OV5640_REG_FW_CMD_MAIN		0x3022
++#define OV5640_REG_FW_CMD_ACK		0x3023
++#define OV5640_REG_FW_CMD_PARA0		0x3024
++#define OV5640_REG_FW_CMD_PARA1		0x3025
++#define OV5640_REG_FW_CMD_PARA2		0x3026
++#define OV5640_REG_FW_CMD_PARA3		0x3027
++#define OV5640_REG_FW_CMD_PARA4		0x3028
++#define OV5640_REG_FW_STATUS		0x3029
+ #define OV5640_REG_SYSTEM_CONTROL1	0x302e
+ #define OV5640_REG_SC_PLL_CTRL0		0x3034
+ #define OV5640_REG_SC_PLL_CTRL1		0x3035
+ #define OV5640_REG_SC_PLL_CTRL2		0x3036
+ #define OV5640_REG_SC_PLL_CTRL3		0x3037
+-#define OV5640_REG_SLAVE_ID		0x3100
++#define OV5640_REG_SLAVE_ID			0x3100
+ #define OV5640_REG_SCCB_SYS_CTRL1	0x3103
+ #define OV5640_REG_SYS_ROOT_DIVIDER	0x3108
+ #define OV5640_REG_AWB_R_GAIN		0x3400
+@@ -73,6 +87,7 @@
+ #define OV5640_REG_AEC_PK_MANUAL	0x3503
+ #define OV5640_REG_AEC_PK_REAL_GAIN	0x350a
+ #define OV5640_REG_AEC_PK_VTS		0x350c
++#define OV5640_REG_VCM_CONTROL4		0x3606
+ #define OV5640_REG_TIMING_HS		0x3800
+ #define OV5640_REG_TIMING_VS		0x3802
+ #define OV5640_REG_TIMING_HW		0x3804
+@@ -117,6 +132,20 @@
+ #define OV5640_REG_SDE_CTRL4		0x5584
+ #define OV5640_REG_SDE_CTRL5		0x5585
+ #define OV5640_REG_AVG_READOUT		0x56a1
++#define OV5640_REG_FIRMWARE_BASE	0x8000
++
++#define OV5640_FW_STATUS_S_FIRMWARE	0x7f
++#define OV5640_FW_STATUS_S_STARTUP	0x7e
++#define OV5640_FW_STATUS_S_IDLE		0x70
++#define OV5640_FW_STATUS_S_FOCUSING	0x00
++#define OV5640_FW_STATUS_S_FOCUSED	0x10
++
++#define OV5640_FW_CMD_TRIGGER_FOCUS	0x03
++#define OV5640_FW_CMD_CONTINUOUS_FOCUS	0x04
++#define OV5640_FW_CMD_GET_FOCUS_RESULT	0x07
++#define OV5640_FW_CMD_RELEASE_FOCUS	0x08
++#define OV5640_FW_CMD_ZONE_CONFIG	0x12
++#define OV5640_FW_CMD_DEFAULT_ZONES	0x80
+ 
+ enum ov5640_mode_id {
+ 	OV5640_MODE_QQVGA_160_120 = 0,
+@@ -336,6 +365,7 @@ static const struct ov5640_pixfmt ov5640_csi2_formats[] = {
+ /*
+  * FIXME: remove this when a subdev API becomes available
+  * to set the MIPI CSI-2 virtual channel.
++ * MPR: This FIXME is from patch code, leave it in.
+  */
+ static unsigned int virtual_channel;
+ module_param(virtual_channel, uint, 0444);
+@@ -422,6 +452,14 @@ struct ov5640_ctrls {
+ 		struct v4l2_ctrl *auto_gain;
+ 		struct v4l2_ctrl *gain;
+ 	};
++	#ifdef INCLUDE_AUTOFOCUS
++	struct {
++		struct v4l2_ctrl *focus_auto;
++		struct v4l2_ctrl *af_start;
++		struct v4l2_ctrl *af_stop;
++		struct v4l2_ctrl *af_status;
++	};
++	#endif
+ 	struct v4l2_ctrl *brightness;
+ 	struct v4l2_ctrl *light_freq;
+ 	struct v4l2_ctrl *saturation;
+@@ -467,6 +505,8 @@ struct ov5640_dev {
+ 
+ 	bool pending_mode_change;
+ 	bool streaming;
++
++	bool af_initialized;
+ };
+ 
+ static inline struct ov5640_dev *to_ov5640_dev(struct v4l2_subdev *sd)
+@@ -520,6 +560,7 @@ static u32 ov5640_code_to_bpp(struct ov5640_dev *sensor, u32 code)
+  * and which are otherwise not touched by this driver. Those entries
+  * should be identified and removed to speed register load time
+  * over i2c.
++ * MPR: This FIXME is from patch code leave it in.
+  */
+ /* YUV422 UYVY VGA@30fps */
+ 
+@@ -2488,6 +2529,159 @@ static void ov5640_powerup_sequence(struct ov5640_dev *sensor)
+ 	usleep_range(20000, 25000);
+ }
+ 
++static int ov5640_copy_fw_to_device(struct ov5640_dev *sensor,
++					const struct firmware *fw)
++{
++	struct i2c_client *client = sensor->i2c_client;
++	const u8 *data = (const u8 *)fw->data;
++	u8 fw_status;
++	int i;
++	int ret;
++	
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++	
++	// Putting MCU in reset state
++	ret = ov5640_write_reg(sensor, OV5640_REG_SYS_RESET00, 0x20);
++	if (ret) {
++		dev_dbg(&client->dev, "%s: SYS RESET00 Not Reset\n", __func__);
++		return ret;
++	}
++
++	// Write firmware
++	for (i = 0; i < fw->size / sizeof(u8); i++)
++		ov5640_write_reg(sensor,
++				OV5640_REG_FIRMWARE_BASE + i, 
++				data[i]);
++
++	// Reset MCU state
++	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_MAIN, 0x00);
++	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_ACK, 0x00);
++	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA0, 0x00);
++	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA1, 0x00);
++	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA2, 0x00);
++	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA3, 0x00);
++	ov5640_write_reg(sensor, OV5640_REG_FW_CMD_PARA4, 0x00);
++	ov5640_write_reg(sensor, OV5640_REG_FW_STATUS, 0x7f);
++
++	// Start AF MCU
++	ret = ov5640_write_reg(sensor, OV5640_REG_SYS_RESET00, 0x00);
++	if (ret){
++		dev_dbg(&client->dev, "%s: REG SYS RESET OO not Reset\n", __func__);
++		return ret;
++	}
++
++	dev_dbg(&client->dev, "%s: firmware upload to sensor success\n", __func__);
++
++	// Wait for firmware to be ready
++	// for (i = 0; i < 5; i++) {
++	for (i = 0; i < 10; i++) {
++		ret = ov5640_read_reg(sensor, OV5640_REG_FW_STATUS, &fw_status);
++		if (fw_status == OV5640_FW_STATUS_S_IDLE) {
++			dev_dbg(&client->dev, "%s: fw started after %d ms\n", __func__, i * 50);
++			return ret;
++		}
++		msleep(50);
++	}
++	dev_err(&client->dev, "%s: uploaded firmware didn't start, got to 0x%x, retrying...\n", __func__, fw_status);
++	
++	// Putting MCU in reset state
++	ret = ov5640_write_reg(sensor, OV5640_REG_SYS_RESET00, 0x20);
++	if (ret){
++		dev_dbg(&client->dev, "%s: OV5640_REG_SYS_RESET00 (0x20), ret = %d\n", __func__, ret);
++		return ret;
++	}
++	
++	// Start AF MCU
++	ret = ov5640_write_reg(sensor, OV5640_REG_SYS_RESET00, 0x00);
++	if (ret){
++		dev_dbg(&client->dev, "%s: OV5640_REG_SYS_RESET00 (0x00), ret = %d\n", __func__, ret);
++		return ret;
++	}
++	
++	// Wait for firmware to be ready
++	for (i = 0; i < 10; i++) {
++		ret = ov5640_read_reg(sensor, OV5640_REG_FW_STATUS, &fw_status);
++		if (fw_status == OV5640_FW_STATUS_S_IDLE) {
++			dev_dbg(&client->dev, "%s: 2nd TRY !!! fw started after %d ms\n", __func__, i * 50);
++			return ret;
++		}
++		msleep(50);
++	}
++
++	dev_dbg(&client->dev, "%s: <<< EXIT (ret=%d)\n", __func__, ret);
++
++	return -ETIMEDOUT;
++}
++
++static int ov5640_af_init(struct ov5640_dev *sensor)
++{
++	struct i2c_client *client = sensor->i2c_client;
++	const char* fwname = "ov5640_af.bin";
++	const struct firmware *fw;
++	int ret;
++
++	dev_dbg(&client->dev, "%s: >>> ENTER\n\n", __func__);
++	dev_dbg(&client->dev, "%s: Firmware Named -> (%s) will be opened\n",	__func__, fwname);
++
++	if (sensor->af_initialized) {
++		dev_dbg(&client->dev, "%s: af_intilized already exit function early:\n", __func__);
++		return 0;
++	}
++
++	ret = firmware_request_nowarn(&fw, fwname, &client->dev);
++	if (ret) {
++        dev_dbg(&client->dev, "%s: Auto Focus firmware file (%s) not found\n",
++                 __func__, fwname);
++        return -ENOENT;
++	}
++
++	// Firmware loaded successfully
++    dev_info(&client->dev, "%s: Firmware file loaded into memory, size=%zu\n", __func__, fw->size);
++
++	// Copy firmware to camera
++    ret = ov5640_copy_fw_to_device(sensor, fw);
++
++	// MUST release firmware file pointer (fw) when done to avoid memory leak
++    release_firmware(fw);
++    
++    if (ret) {
++        dev_dbg(&client->dev, "%s: !!! Auto Focus firmware file (%s) not uploaded to sensor !!!\n",
++                 __func__, fwname);
++        return -ENOENT;
++	}
++
++	sensor->af_initialized = 1;
++
++	// Enable AF systems
++	ret = ov5640_mod_reg(sensor, OV5640_REG_SYS_CLOCK_ENABLE00,
++			     (BIT(6) | BIT(5)), (BIT(6) | BIT(5)));
++	if (ret){
++		dev_dbg(&client->dev, "%s: Error with SYS_CLOCK_EN_00 (%d)\n",
++					__func__, ret);
++		return ret;
++	}
++
++	ret = ov5640_mod_reg(sensor, OV5640_REG_SYS_CLOCK_ENABLE01,
++			     BIT(6), BIT(6));
++	if (ret){
++		dev_dbg(&client->dev, "%s: Error with SYS_CLOCK_EN_01 (%d)\n",
++			__func__, ret);
++		return ret;
++	}
++
++	// Set lens focus driver on
++	ret = ov5640_write_reg(sensor, OV5640_REG_VCM_CONTROL4, 0x3f);
++	if (ret) {
++		dev_dbg(&client->dev, "%s: Auto Focus VCAM On Error (%d)\n",
++					__func__, ret);
++		return ret;
++	}
++
++	dev_dbg(&client->dev, "%s: <<< EXIT: (ret=%d)\n\n", __func__, ret);
++
++	return ret;
++}
++
+ static int ov5640_set_power_on(struct ov5640_dev *sensor)
+ {
+ 	struct i2c_client *client = sensor->i2c_client;
+@@ -2509,6 +2703,8 @@ static int ov5640_set_power_on(struct ov5640_dev *sensor)
+ 	}
+ 
+ 	ov5640_powerup_sequence(sensor);
++	
++	sensor->af_initialized = 0;
+ 
+ 	ret = ov5640_init_slave_id(sensor);
+ 	if (ret)
+@@ -2588,11 +2784,15 @@ static int ov5640_set_power_mipi(struct ov5640_dev *sensor, bool on)
+ 
+ static int ov5640_set_power_dvp(struct ov5640_dev *sensor, bool on)
+ {
++	struct i2c_client *client = sensor->i2c_client;		
++
+ 	unsigned int flags = sensor->ep.bus.parallel.flags;
+ 	bool bt656 = sensor->ep.bus_type == V4L2_MBUS_BT656;
+ 	u8 polarities = 0;
+ 	int ret;
+ 
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++
+ 	if (!on) {
+ 		/* Reset settings to their default values. */
+ 		ov5640_write_reg(sensor, OV5640_REG_CCIR656_CTRL00, 0x00);
+@@ -2704,6 +2904,8 @@ static int ov5640_set_power_dvp(struct ov5640_dev *sensor, bool on)
+ 	 * PAD OUTPUT ENABLE 02
+ 	 * - [7:2]:	D[5:0] output enable
+ 	 */
++	dev_dbg(&client->dev, "%s: <<< EXIT (ret=%d)\n", __func__, ret);
++
+ 	return ov5640_write_reg(sensor, OV5640_REG_PAD_OUTPUT_ENABLE02, 0xfc);
+ }
+ 
+@@ -2711,8 +2913,13 @@ static int ov5640_set_power(struct ov5640_dev *sensor, bool on)
+ {
+ 	int ret = 0;
+ 
++	struct i2c_client *client = sensor->i2c_client;		
++
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++
+ 	if (on) {
+ 		ret = ov5640_set_power_on(sensor);
++		dev_dbg(&client->dev, "%s: >>> Set_Power_ON\n", __func__);
+ 		if (ret)
+ 			return ret;
+ 
+@@ -2721,20 +2928,29 @@ static int ov5640_set_power(struct ov5640_dev *sensor, bool on)
+ 			goto power_off;
+ 	}
+ 
+-	if (sensor->ep.bus_type == V4L2_MBUS_CSI2_DPHY)
++	if (sensor->ep.bus_type == V4L2_MBUS_CSI2_DPHY) {
+ 		ret = ov5640_set_power_mipi(sensor, on);
+-	else
++		dev_dbg(&client->dev, "%s: >>> Set_Power_MIPI (ret=%d)\n", __func__, ret);
++	}
++	else {
+ 		ret = ov5640_set_power_dvp(sensor, on);
+-	if (ret)
++		dev_dbg(&client->dev, "%s: >>> Set_Power_MIPI (ret=%d)\n", __func__, ret);
++	}
++	if (ret){
+ 		goto power_off;
++		dev_dbg(&client->dev, "%s: >>> Goto power_off (ret=%d)\n", __func__, ret);
++	}
+ 
+-	if (!on)
++	if (!on) {
+ 		ov5640_set_power_off(sensor);
++		dev_dbg(&client->dev, "%s: >>> set_power_off (ret=%d)\n", __func__, ret);
++	}
+ 
+ 	return 0;
+ 
+ power_off:
+ 	ov5640_set_power_off(sensor);
++	dev_dbg(&client->dev, "%s: power_off label reached (ret=%d)\n", __func__, ret);
+ 	return ret;
+ }
+ 
+@@ -2745,6 +2961,8 @@ static int ov5640_s_power(struct v4l2_subdev *sd, int on)
+ 	struct ov5640_dev *sensor = to_ov5640_dev(sd);
+ 	int ret = 0;
+ 
++	struct i2c_client *client = sensor->i2c_client;		
++
+ 	mutex_lock(&sensor->lock);
+ 
+ 	/*
+@@ -2766,6 +2984,7 @@ static int ov5640_s_power(struct v4l2_subdev *sd, int on)
+ 	if (on && !ret && sensor->power_count == 1) {
+ 		/* restore controls */
+ 		ret = v4l2_ctrl_handler_setup(&sensor->ctrls.handler);
++		dev_dbg(&client->dev, "%s: V4L2 Handler Called in Set_Power!!!\n", __func__);
+ 	}
+ 
+ 	return ret;
+@@ -3118,6 +3337,44 @@ static int ov5640_set_framefmt(struct ov5640_dev *sensor,
+ 			      is_jpeg ? (BIT(5) | BIT(3)) : 0);
+ }
+ 
++static int ov5640_fw_command(struct ov5640_dev *sensor, int command)
++{
++	u8 fw_ack;
++	int i;
++	int ret;
++
++	struct i2c_client *client = sensor->i2c_client;		
++
++	ret = ov5640_write_reg(sensor, OV5640_REG_FW_CMD_ACK, 0x01);
++	if(ret){
++		dev_dbg(&client->dev, "%s: EARLY EXIT !!! OV5640_REG_FW_CMD_ACK (ret=%d)\n", __func__, ret);
++		return ret;
++	}
++	
++	ret = ov5640_write_reg(sensor, OV5640_REG_FW_CMD_MAIN, command);
++	if(ret){
++		dev_dbg(&client->dev, "%s: EARLY EXIT !!! OV5640_REG_FW_CMD_MAIN (ret=%d)\n", __func__, ret);
++		return ret;
++	}
++
++	for (i = 0; i < 100; i++) {
++		ret = ov5640_read_reg(sensor, OV5640_REG_FW_CMD_ACK, &fw_ack);
++		if (ret){
++			dev_dbg(&client->dev, "%s: EARLY EXIT !!! OV5640_REG_FW_CMD_ACK (ret=%d)\n", __func__, ret);
++			return ret;
++		}
++
++		if (fw_ack == 0){
++			dev_dbg(&client->dev, "%s: EXIT on fw_ack == 0\n", __func__);
++			return ret;
++		}
++
++		msleep(50);
++	}
++
++	return -ETIMEDOUT;
++}
++
+ /*
+  * Sensor Controls.
+  */
+@@ -3234,6 +3491,55 @@ static int ov5640_set_ctrl_exposure(struct ov5640_dev *sensor,
+ 	return ret;
+ }
+ 
++static int ov5640_set_ctrl_focus(struct ov5640_dev *sensor, int command)
++{
++	struct i2c_client *client = sensor->i2c_client;
++	int ret;
++
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++	
++	ret = ov5640_af_init(sensor);
++	if (ret) {
++		dev_err(&client->dev, "%s: no autofocus firmware loaded\n",
++			__func__);
++		return 0;
++	}
++
++	if (command == OV5640_FW_CMD_RELEASE_FOCUS) {
++		dev_dbg(&client->dev, "%s: Releasing autofocus\n",
++			__func__);
++		return ov5640_fw_command(sensor, OV5640_FW_CMD_RELEASE_FOCUS);
++	}
++	
++	// Restart zone config
++	ret = ov5640_fw_command(sensor, OV5640_FW_CMD_ZONE_CONFIG);
++	if (ret){
++		dev_dbg(&client->dev, "%s: AF Zone Config Error (%d)\n",
++		__func__, ret);
++		return ret;
++	}
++
++	// Set default focus zones
++	ret = ov5640_fw_command(sensor, OV5640_FW_CMD_DEFAULT_ZONES);
++	if (ret){
++		dev_dbg(&client->dev, "%s: AF Default Focus Zone Error (%d)\n",
++			__func__, ret);
++		return ret;
++	}
++
++	dev_dbg(&client->dev, "%s: Autofocus Initialization Complete\n", __func__);
++
++	// Start focussing
++	ret = ov5640_fw_command(sensor, command);
++	if (ret) {
++		dev_dbg(&client->dev, "%s: <<< EXIT: ret= (%d) \n", 
++			__func__, ret);
++	}
++	dev_dbg(&client->dev, "%s: <<< EXIT with SUCCESS\n", __func__);
++	return ret;
++
++}
++
+ static int ov5640_set_ctrl_gain(struct ov5640_dev *sensor, bool auto_gain)
+ {
+ 	struct ov5640_ctrls *ctrls = &sensor->ctrls;
+@@ -3314,6 +3620,8 @@ static int ov5640_set_ctrl_hflip(struct ov5640_dev *sensor, int value)
+ 	 * order to cancel this mirror effect.
+ 	 */
+ 
++	struct i2c_client *client = sensor->i2c_client;		
++
+ 	/*
+ 	 * TIMING TC REG21:
+ 	 * - [2]:	ISP mirror
+@@ -3334,6 +3642,7 @@ static int ov5640_set_ctrl_vflip(struct ov5640_dev *sensor, int value)
+ 	 * - [2]:	ISP vflip
+ 	 * - [1]:	Sensor vflip
+ 	 */
++
+ 	return ov5640_mod_reg(sensor, OV5640_REG_TIMING_TC_REG20,
+ 			      BIT(2) | BIT(1),
+ 			      (value ^ sensor->upside_down) ?
+@@ -3349,14 +3658,55 @@ static int ov5640_set_ctrl_vblank(struct ov5640_dev *sensor, int value)
+ 				  mode->height + value);
+ }
+ 
++static int ov5640_get_af_status(struct ov5640_dev *sensor)
++{
++	u8 fw_status;
++	int ret;
++
++	struct i2c_client *client = sensor->i2c_client;		
++
++	ret = ov5640_read_reg(sensor, OV5640_REG_FW_STATUS, &fw_status);
++
++	if (ret)
++		return ret;
++
++	switch (fw_status) {
++		case OV5640_FW_STATUS_S_FIRMWARE:
++		case OV5640_FW_STATUS_S_STARTUP:
++			return V4L2_AUTO_FOCUS_STATUS_FAILED;
++			break;
++		case OV5640_FW_STATUS_S_IDLE:
++			return V4L2_AUTO_FOCUS_STATUS_IDLE;
++			break;
++		case OV5640_FW_STATUS_S_FOCUSING:
++			return V4L2_AUTO_FOCUS_STATUS_BUSY;
++			break;
++		case OV5640_FW_STATUS_S_FOCUSED:
++			return V4L2_AUTO_FOCUS_STATUS_REACHED;
++			break;
++		default:
++			dev_err(&client->dev, "%s: fw_status return val out of range = 0x%02x\n", __func__, fw_status);
++			return V4L2_AUTO_FOCUS_STATUS_FAILED;
++			break;
++	}
++}
++
+ static int ov5640_g_volatile_ctrl(struct v4l2_ctrl *ctrl)
+ {
+ 	struct v4l2_subdev *sd = ctrl_to_sd(ctrl);
+ 	struct ov5640_dev *sensor = to_ov5640_dev(sd);
+-	int val;
++	int val = 0;
+ 
+ 	/* v4l2_ctrl_lock() locks our own mutex */
+ 
++	/* Claude.ai, suggested this code.
++	 * CRITICAL: Don't try to read hardware registers when camera is powered off!
++	 * Just return success and use the cached/default values.
++	 */
++	if (sensor->power_count == 0) {
++		return 0;
++	}
++
+ 	switch (ctrl->id) {
+ 	case V4L2_CID_AUTOGAIN:
+ 		val = ov5640_get_gain(sensor);
+@@ -3374,7 +3724,7 @@ static int ov5640_g_volatile_ctrl(struct v4l2_ctrl *ctrl)
+ 		val = sensor->current_mode->pixel_rate;
+ 		dev_info(&sensor->i2c_client->dev, "get pixel rate: %d Hz id=%d\n",
+ 			(int) ov5640_pixel_rates[val], val);
+-		sensor->ctrls.pixel_rate->val = val;
++		sensor->ctrls.pixel_rate->val = ov5640_pixel_rates[val];  // Set to actual rate
+ 		break;
+ 	case V4L2_CID_LINK_FREQ:
+ 		val = sensor->current_link_freq_id;
+@@ -3382,8 +3732,28 @@ static int ov5640_g_volatile_ctrl(struct v4l2_ctrl *ctrl)
+ 			(int) sensor->current_link_freq, val);
+ 		sensor->ctrls.link_freq->val = val;
+ 		break;
++	#ifdef INCLUDE_AUTOFOCUS
++	case V4L2_CID_FOCUS_AUTO:  
++		/* This is not a volatile control, but v4l2 might query it */
++		/* Just return success - the value is already set */
++		break;
++	case V4L2_CID_AUTO_FOCUS_STATUS:
++		val = ov5640_get_af_status(sensor);
++		if (val < 0){
++			dev_dbg(&sensor->i2c_client->dev, 
++				"%s: failed to get af status: %d\n", __func__, val);
++			return val;
++		}
++		sensor->ctrls.af_status->val = val;
++		break;
++	#endif
++	default:
++		/* For unknown controls, just return success with current value */
++		dev_dbg(&sensor->i2c_client->dev,
++			"%s: In Default Case unhandled ctrl=0x%x (%s)\n",
++			__func__, ctrl->id, ctrl->name);
++		return -EINVAL;
+ 	}
+-
+ 	return 0;
+ }
+ 
+@@ -3398,6 +3768,11 @@ static int ov5640_s_ctrl(struct v4l2_ctrl *ctrl)
+ 
+ 	/* v4l2_ctrl_lock() locks our own mutex */
+ 
++	struct i2c_client *client = sensor->i2c_client;		
++
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++	dev_dbg(&client->dev, "%s: ctrl->id = 0x%x name = %s\n", __func__, ctrl->id, ctrl->name);
++
+ 	switch (ctrl->id) {
+ 	case V4L2_CID_VBLANK:
+ 		/* Update the exposure range to the newly programmed vblank. */
+@@ -3407,6 +3782,7 @@ static int ov5640_s_ctrl(struct v4l2_ctrl *ctrl)
+ 					 sensor->ctrls.exposure->minimum,
+ 					 exp_max, sensor->ctrls.exposure->step,
+ 					 timings->vblank_def);
++		dev_dbg(&client->dev, "%s: case V4L2_CID_VBLANK\n", __func__);
+ 		break;
+ 	}
+ 
+@@ -3415,8 +3791,10 @@ static int ov5640_s_ctrl(struct v4l2_ctrl *ctrl)
+ 	 * not apply any controls to H/W at this time. Instead
+ 	 * the controls will be restored right after power-up.
+ 	 */
+-	if (sensor->power_count == 0)
++	if (sensor->power_count == 0){
++		dev_dbg(&client->dev, "%s: sensor=->power_count == 0 RETURN EARLY!\n", __func__);
+ 		return 0;
++	}
+ 
+ 	switch (ctrl->id) {
+ 	case V4L2_CID_AUTOGAIN:
+@@ -3428,6 +3806,26 @@ static int ov5640_s_ctrl(struct v4l2_ctrl *ctrl)
+ 	case V4L2_CID_AUTO_WHITE_BALANCE:
+ 		ret = ov5640_set_ctrl_white_balance(sensor, ctrl->val);
+ 		break;
++	#ifdef INCLUDE_AUTOFOCUS
++		case V4L2_CID_FOCUS_AUTO:
++			if (ctrl->val){
++				ret = ov5640_set_ctrl_focus(sensor, OV5640_FW_CMD_CONTINUOUS_FOCUS);
++				dev_dbg(&client->dev, "%s: case FOCUS_AUTO - 1 (ret=)0x%x)\n", __func__, ret);
++			}
++			else {
++				ret = ov5640_set_ctrl_focus(sensor, OV5640_FW_CMD_RELEASE_FOCUS);
++				dev_dbg(&client->dev, "%s: case FOCUS_AUTO - 2 (ret=0x%x)\n", __func__, ret);
++			}
++			break;
++		case V4L2_CID_AUTO_FOCUS_START:
++			ret = ov5640_set_ctrl_focus(sensor, OV5640_FW_CMD_TRIGGER_FOCUS);
++			dev_dbg(&client->dev, "%s: case AUTO_FOCUS_START (ret=0x%x)\n", __func__, ret);
++			break;
++		case V4L2_CID_AUTO_FOCUS_STOP:
++			ret = ov5640_set_ctrl_focus(sensor, OV5640_FW_CMD_RELEASE_FOCUS);
++			dev_dbg(&client->dev, "%s: case AUTO_FOCUS_STOP (ret=0x%x)\n", __func__, ret);
++			break;
++	#endif
+ 	case V4L2_CID_HUE:
+ 		ret = ov5640_set_ctrl_hue(sensor, ctrl->val);
+ 		break;
+@@ -3452,8 +3850,14 @@ static int ov5640_s_ctrl(struct v4l2_ctrl *ctrl)
+ 	case V4L2_CID_VBLANK:
+ 		ret = ov5640_set_ctrl_vblank(sensor, ctrl->val);
+ 		break;
++	case V4L2_CID_HBLANK:
++		// HBLANK is read-only, calculated from mode timing
++		// Just return
++		ret = 0;
++		break;
+ 	default:
+ 		ret = -EINVAL;
++		dev_warn(&client->dev, "%s: case DEFAULT Reached (ret=ox%x)\n", __func__, ret);
+ 		break;
+ 	}
+ 
+@@ -3477,8 +3881,22 @@ static int ov5640_init_controls(struct ov5640_dev *sensor)
+ 	unsigned int hblank;
+ 	int ret;
+ 
++	struct i2c_client *client = sensor->i2c_client;		
++
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++
++	dev_dbg(&client->dev, "%s:: hdl address = %p\n", __func__, hdl);
++
+ 	v4l2_ctrl_handler_init(hdl, 32);
+ 
++	dev_dbg(&client->dev, "%s:: v4l2_ctrl_handler_init completed\n",__func__);
++
++	// Check for errors after init
++    if (hdl->error) {
++        dev_err(&client->dev, "%s:: Handler init error: %d\n", __func__, hdl->error);
++        return hdl->error;
++    }
++
+ 	/* we can use our own mutex for the ctrl lock */
+ 	hdl->lock = &sensor->lock;
+ 
+@@ -3525,6 +3943,51 @@ static int ov5640_init_controls(struct ov5640_dev *sensor)
+ 	ctrls->gain = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_ANALOGUE_GAIN,
+ 					0, 1023, 1, 0);
+ 
++	/* 
++		Autofocus 
++	*/
++
++	#ifdef INCLUDE_AUTOFOCUS
++		ctrls->focus_auto = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_FOCUS_AUTO,
++						    0, 1, 1, 0);
++		
++		ctrls->af_start = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_AUTO_FOCUS_START,
++						    0, 0, 0, 0);
++		
++		ctrls->af_stop = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_AUTO_FOCUS_STOP,
++						   0, 0, 0, 0);
++		/*
++
++		NOTE: The V4L2 driver (include/uapi/linux/v4l2-controls.h) 
++		      uses the below bit values for:
++
++				define V4L2_AUTO_FOCUS_STATUS_IDLE      (1 << 0)  // 0x1
++				define V4L2_AUTO_FOCUS_STATUS_BUSY      (1 << 1)  // 0x2
++				define V4L2_AUTO_FOCUS_STATUS_REACHED   (1 << 2)  // 0x4
++				define V4L2_AUTO_FOCUS_STATUS_FAILED    (1 << 3)  // 0x8
++				
++		Relating these to Focusing and Focused: 
++
++		V4L2_AUTO_FOCUS_STATUS_BUSY (Focusing) and 
++		V4L2_AUTO_FOCUS_STATUS_REACHED (Focused)
++
++		Whereas, the OV5640 firmware uses the following values
++
++		Focusing = 0x00
++		Focused = 0x10
++
++		So, we need ensure these different values are handled in this driver.
++
++		*/
++		ctrls->af_status = v4l2_ctrl_new_std(hdl, ops,
++						     V4L2_CID_AUTO_FOCUS_STATUS, 0,
++						     (V4L2_AUTO_FOCUS_STATUS_BUSY |
++						      V4L2_AUTO_FOCUS_STATUS_REACHED |
++						      V4L2_AUTO_FOCUS_STATUS_FAILED),
++						     0, V4L2_AUTO_FOCUS_STATUS_IDLE);
++
++	#endif 
++
+ 	ctrls->saturation = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_SATURATION,
+ 					      0, 255, 1, 64);
+ 	ctrls->hue = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_HUE,
+@@ -3547,6 +4010,7 @@ static int ov5640_init_controls(struct ov5640_dev *sensor)
+ 				       V4L2_CID_POWER_LINE_FREQUENCY_50HZ);
+ 
+ 	if (hdl->error) {
++		dev_err(&client->dev, "%s: ERROR DETECTED! hdl->error=%d\n", __func__, hdl->error);
+ 		ret = hdl->error;
+ 		goto free_ctrls;
+ 	}
+@@ -3570,15 +4034,31 @@ static int ov5640_init_controls(struct ov5640_dev *sensor)
+ 	ctrls->gain->flags |= V4L2_CTRL_FLAG_VOLATILE;
+ 	ctrls->exposure->flags |= V4L2_CTRL_FLAG_VOLATILE;
+ 
++	// MPR added these two lines, per Claude.ai recommendation
++	#ifdef INCLUDE_AUTOFOCUS
++	if (ctrls->af_status) {
++		ctrls->af_status->flags |= V4L2_CTRL_FLAG_READ_ONLY;
++		ctrls->af_status->flags |= V4L2_CTRL_FLAG_VOLATILE;
++	}
++	#endif
+ 	v4l2_ctrl_auto_cluster(3, &ctrls->auto_wb, 0, false);
+ 	v4l2_ctrl_auto_cluster(2, &ctrls->auto_gain, 0, true);
+ 	v4l2_ctrl_auto_cluster(2, &ctrls->auto_exp, 1, true);
+ 
++	// MPR
++	// Per Claude.ai this cluster is not recommended.
++	// #ifdef INCLUDE_AUTOFOCUS
++	// 	v4l2_ctrl_cluster(4, &ctrls->focus_auto);
++	// #endif
++	
++	dev_dbg(&client->dev, "%s: <<< EXIT (ret=%d)\n", __func__, ret);
++
+ 	sensor->sd.ctrl_handler = hdl;
+ 	return 0;
+ 
+ free_ctrls:
+ 	v4l2_ctrl_handler_free(hdl);
++	dev_dbg(&client->dev, "%s: WARNING V4L2_Free_CTRLS Called on EXIT (ret=%d)\n", __func__, ret);
+ 	return ret;
+ }
+ 
+@@ -3713,12 +4193,16 @@ static int ov5640_enum_mbus_code(struct v4l2_subdev *sd,
+ 	const struct ov5640_pixfmt *formats;
+ 	unsigned int num_formats;
+ 
++	struct i2c_client *client = sensor->i2c_client;	
++
+ 	if (ov5640_is_csi2(sensor)) {
+ 		formats = ov5640_csi2_formats;
+ 		num_formats = ARRAY_SIZE(ov5640_csi2_formats) - 1;
++		dev_dbg(&client->dev, "%s: Using CSI2 (MIPI) Video formats\n", __func__);
+ 	} else {
+ 		formats = ov5640_dvp_formats;
+ 		num_formats = ARRAY_SIZE(ov5640_dvp_formats) - 1;
++		dev_dbg(&client->dev, "%s: Using DVP Video formats\n", __func__);
+ 	}
+ 
+ 	if (code->index >= num_formats)
+@@ -3735,6 +4219,10 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
+ 	int delay;
+ 	int ret = 0;
+ 
++	struct i2c_client *client = sensor->i2c_client;		
++
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++
+ 	mutex_lock(&sensor->lock);
+ 
+ 	if (sensor->streaming == !enable) {
+@@ -3763,6 +4251,9 @@ static int ov5640_s_stream(struct v4l2_subdev *sd, int enable)
+ 		delay = (enable) ? 100 : 0;
+ 		msleep(delay);
+ 	}
++
++	dev_dbg(&client->dev, "%s: <<< EXIT (ret=%d)\n", __func__, ret);
++
+ out:
+ 	mutex_unlock(&sensor->lock);
+ 	return ret;
+@@ -3831,9 +4322,15 @@ static int ov5640_get_regulators(struct ov5640_dev *sensor)
+ {
+ 	int i;
+ 
++	struct i2c_client *client = sensor->i2c_client;		
++
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++
+ 	for (i = 0; i < OV5640_NUM_SUPPLIES; i++)
+ 		sensor->supplies[i].supply = ov5640_supply_name[i];
+ 
++	dev_dbg(&client->dev, "%s: <<< EXIT\n", __func__);
++
+ 	return devm_regulator_bulk_get(&sensor->i2c_client->dev,
+ 				       OV5640_NUM_SUPPLIES,
+ 				       sensor->supplies);
+@@ -3874,6 +4371,8 @@ static int ov5640_probe(struct i2c_client *client)
+ 	struct ov5640_dev *sensor;
+ 	int ret;
+ 
++	dev_dbg(&client->dev, "%s: >>> ENTER\n", __func__);
++
+ 	sensor = devm_kzalloc(dev, sizeof(*sensor), GFP_KERNEL);
+ 	if (!sensor)
+ 		return -ENOMEM;
+@@ -3975,6 +4474,8 @@ static int ov5640_probe(struct i2c_client *client)
+ 	if (ret)
+ 		goto free_ctrls;
+ 
++	dev_dbg(&client->dev, "%s: <<< EXIT (ret=%d)\n", __func__, ret);
++
+ 	return 0;
+ 
+ free_ctrls:
+diff --git a/drivers/staging/media/imx/imx8-isi-cap.c b/drivers/staging/media/imx/imx8-isi-cap.c
+index 7587f68a8c96..3b0e144f308d 100644
+--- a/drivers/staging/media/imx/imx8-isi-cap.c
++++ b/drivers/staging/media/imx/imx8-isi-cap.c
+@@ -40,6 +40,14 @@ static int mxc_isi_cap_streamoff(struct file *file, void *priv,
+  * Pixel link input format
+  */
+ struct mxc_isi_fmt mxc_isi_src_formats[] = {
++       {
++		.name		= "GRAY8",
++		.fourcc		= V4L2_PIX_FMT_GREY,
++		.depth		= { 8 },
++		.memplanes	= 1,
++		.colplanes	= 1,
++ 	},
++
+ 	{
+ 		.name		= "RGB32",
+ 		.fourcc		= V4L2_PIX_FMT_RGB32,
+@@ -99,9 +107,11 @@ struct mxc_isi_fmt *mxc_isi_get_src_fmt(struct v4l2_subdev_format *sd_fmt)
+ 	    sd_fmt->format.code == MEDIA_BUS_FMT_UYVY8_2X8 ||
+ 	    sd_fmt->format.code == MEDIA_BUS_FMT_UYVY8_1X16||
+ 	    sd_fmt->format.code == MEDIA_BUS_FMT_YUYV8_2X8)
+-		index = 1;
++		index = 2;
++	else if (sd_fmt->format.code == MEDIA_BUS_FMT_Y8_1X8)
++			index = 0;
+ 	else
+-		index = 0;
++		index = 1;
+ 	return &mxc_isi_src_formats[index];
+ }
+ 
+@@ -958,7 +968,12 @@ static int mxc_isi_source_fmt_init(struct mxc_isi_cap_dev *isi_cap)
+ 
+ 	src_fmt.pad = source_pad->index;
+ 	src_fmt.which = V4L2_SUBDEV_FORMAT_ACTIVE;
+-	src_fmt.format.code = MEDIA_BUS_FMT_UYVY8_1X16;
++	if (dst_f->fmt->mbus_code == MEDIA_BUS_FMT_Y8_1X8){
++	        printk("MEDIA_BUS_FMT_Y8_1X8 isi source fmt init\n");
++		src_fmt.format.code = MEDIA_BUS_FMT_Y8_1X8;
++	}else {
++		src_fmt.format.code = MEDIA_BUS_FMT_UYVY8_1X16;
++	}
+ 	src_fmt.format.width = dst_f->width;
+ 	src_fmt.format.height = dst_f->height;
+ 	ret = v4l2_subdev_call(src_sd, pad, set_fmt, NULL, &src_fmt);
+diff --git a/drivers/staging/media/imx/imx8-isi-fmt.c b/drivers/staging/media/imx/imx8-isi-fmt.c
+index db11c809a3d3..3abdc43215a7 100644
+--- a/drivers/staging/media/imx/imx8-isi-fmt.c
++++ b/drivers/staging/media/imx/imx8-isi-fmt.c
+@@ -7,6 +7,15 @@
+ #include "imx8-isi-core.h"
+ 
+ struct mxc_isi_fmt mxc_isi_out_formats[] = {
++	 {
++		.name		= "GRAY8",
++		.fourcc		= V4L2_PIX_FMT_GREY,
++		.depth		= { 8 },
++		.color		= MXC_ISI_OUT_FMT_RAW8,
++		.memplanes	= 1,
++		.colplanes	= 1,
++		.mbus_code	= MEDIA_BUS_FMT_Y8_1X8,
++ 	},
+ 	{
+ 		.name		= "RGB565",
+ 		.fourcc		= V4L2_PIX_FMT_RGB565,
+diff --git a/drivers/staging/media/imx/imx8-mipi-csi2-sam.c b/drivers/staging/media/imx/imx8-mipi-csi2-sam.c
+index f8b0cb8e6c17..5bdfe8998f1a 100644
+--- a/drivers/staging/media/imx/imx8-mipi-csi2-sam.c
++++ b/drivers/staging/media/imx/imx8-mipi-csi2-sam.c
+@@ -451,6 +451,11 @@ module_param(debug, int, 0644);
+ MODULE_PARM_DESC(debug, "Debug level (0-2)");
+ 
+ static const struct csis_pix_format mipi_csis_formats[] = {
++	{
++		.code = MEDIA_BUS_FMT_Y8_1X8,
++		.fmt_reg = MIPI_CSIS_ISPCFG_FMT_RAW8,
++		.data_alignment = 8,
++	},
+ 	{
+ 		.code = MEDIA_BUS_FMT_YUYV8_2X8,
+ 		.fmt_reg = MIPI_CSIS_ISPCFG_FMT_YCBCR422_8BIT,
+@@ -471,7 +476,8 @@ static const struct csis_pix_format mipi_csis_formats[] = {
+ 		.code = MEDIA_BUS_FMT_VYUY8_2X8,
+ 		.fmt_reg = MIPI_CSIS_ISPCFG_FMT_YCBCR422_8BIT,
+ 		.data_alignment = 16,
+-	}, {
++	},
++	{
+ 		.code = MEDIA_BUS_FMT_SBGGR8_1X8,
+ 		.fmt_reg = MIPI_CSIS_ISPCFG_FMT_RAW8,
+ 		.data_alignment = 8,
+@@ -966,6 +972,9 @@ static void disp_mix_gasket_config(struct csi_state *state)
+ 	case MEDIA_BUS_FMT_VYUY8_2X8:
+ 		fmt_val = GASKET_0_CTRL_DATA_TYPE_YUV422_8;
+ 		break;
++	case MEDIA_BUS_FMT_Y8_1X8:
++		fmt_val = GASKET_0_CTRL_DATA_TYPE_RAW8;
++		break;
+ 	case MEDIA_BUS_FMT_SBGGR8_1X8:
+ 		fmt_val = GASKET_0_CTRL_DATA_TYPE_RAW8;
+ 		break;
+@@ -1159,22 +1168,20 @@ static int mipi_csis_set_fmt(struct v4l2_subdev *mipi_sd,
+ 		v4l2_err(&state->sd, "%s, No remote subdev found!\n", __func__);
+ 		return -EINVAL;
+ 	}
+-
+ 	format->pad = source_pad->index;
+ 	ret = v4l2_subdev_call(sen_sd, pad, set_fmt, NULL, format);
+ 	if (ret < 0) {
+ 		v4l2_err(&state->sd, "%s, set sensor format fail\n", __func__);
+ 		return -EINVAL;
+ 	}
+-
+ 	csis_fmt = find_csis_format(mf->code);
+ 	if (!csis_fmt) {
+ 		csis_fmt = &mipi_csis_formats[0];
+ 		mf->code = csis_fmt->code;
+-	}
+-
+-	state->csis_fmt = csis_fmt;
++	}else{
+ 
++		state->csis_fmt = csis_fmt;
++	}
+ 	return 0;
+ }
+ 
+@@ -1186,6 +1193,7 @@ static int mipi_csis_get_fmt(struct v4l2_subdev *mipi_sd,
+ 	struct v4l2_mbus_framefmt *mf = &state->format;
+ 	struct media_pad *source_pad;
+ 	struct v4l2_subdev *sen_sd;
++	struct csis_pix_format const *csis_fmt;
+ 	int ret;
+ 
+ 	/* Get remote source pad */
+@@ -1210,6 +1218,12 @@ static int mipi_csis_get_fmt(struct v4l2_subdev *mipi_sd,
+ 	}
+ 
+ 	memcpy(mf, &format->format, sizeof(struct v4l2_mbus_framefmt));
++	csis_fmt = find_csis_format(mf->code);
++	if (!csis_fmt) {
++		csis_fmt = &mipi_csis_formats[0];
++		mf->code = csis_fmt->code;
++	}
++	state->csis_fmt = csis_fmt;
+ 	return 0;
+ }
+ 
+@@ -1316,6 +1330,9 @@ static int csis_s_fmt(struct v4l2_subdev *sd, struct csi_sam_format *fmt)
+ 	struct csi_state *state = container_of(sd, struct csi_state, sd);
+ 
+ 	switch (fmt->format) {
++	case V4L2_PIX_FMT_GREY:
++	    code = MEDIA_BUS_FMT_Y8_1X8;
++	    break;
+ 	case V4L2_PIX_FMT_SBGGR8:
+ 	    code = MEDIA_BUS_FMT_SBGGR8_1X8;
+ 	    break;
+@@ -1459,7 +1476,6 @@ static struct v4l2_subdev_core_ops mipi_csis_core_ops = {
+ static struct v4l2_subdev_video_ops mipi_csis_video_ops = {
+ 	.s_rx_buffer = mipi_csis_s_rx_buffer,
+ 	.s_stream = mipi_csis_s_stream,
+-
+ 	.g_frame_interval = mipi_csis_g_frame_interval,
+ 	.s_frame_interval = mipi_csis_s_frame_interval,
+ };
+@@ -1485,7 +1501,6 @@ static irqreturn_t mipi_csis_irq_handler(int irq, void *dev_id)
+ 	u32 status;
+ 
+ 	status = mipi_csis_read(state, MIPI_CSIS_INTSRC);
+-
+ 	spin_lock_irqsave(&state->slock, flags);
+ 	if ((status & MIPI_CSIS_INTSRC_NON_IMAGE_DATA) && pktbuf->data) {
+ 		u32 offset;
+diff --git a/include/uapi/linux/hx280enc.h b/include/uapi/linux/hx280enc.h
+old mode 100755
+new mode 100644
+diff --git a/sound/soc/fsl/fsl_easrc_m2m.c b/sound/soc/fsl/fsl_easrc_m2m.c
+old mode 100755
+new mode 100644
