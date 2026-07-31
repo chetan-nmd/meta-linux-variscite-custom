@@ -1,0 +1,297 @@
+--- a/arch/arm64/boot/dts/freescale/Makefile
++++ b/arch/arm64/boot/dts/freescale/Makefile
+@@ -151,6 +151,34 @@
+ dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-dt8mcustomboard-basler-isp0.dtb
+ dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-dt8mcustomboard-m7.dtb
+ 
++imx8mp-var-dart-1.x-dt8mcustomboard-dtbs := imx8mp-var-dart-dt8mcustomboard.dtb imx8mp-var-dart-1.x.dtbo
++imx8mp-var-dart-1.x-dt8mcustomboard-basler-isi0-m7-dtbs := imx8mp-var-dart-dt8mcustomboard-basler-isi0-m7.dtb imx8mp-var-dart-1.x.dtbo
++imx8mp-var-dart-1.x-dt8mcustomboard-basler-isi0-dtbs := imx8mp-var-dart-dt8mcustomboard-basler-isi0.dtb imx8mp-var-dart-1.x.dtbo
++imx8mp-var-dart-1.x-dt8mcustomboard-basler-isp0-m7-dtbs := imx8mp-var-dart-dt8mcustomboard-basler-isp0-m7.dtb imx8mp-var-dart-1.x.dtbo
++imx8mp-var-dart-1.x-dt8mcustomboard-basler-isp0-dtbs := imx8mp-var-dart-dt8mcustomboard-basler-isp0.dtb imx8mp-var-dart-1.x.dtbo
++imx8mp-var-dart-1.x-dt8mcustomboard-m7-dtbs := imx8mp-var-dart-dt8mcustomboard-m7.dtb imx8mp-var-dart-1.x.dtbo
++
++imx8mp-var-dart-wbe-dt8mcustomboard-dtbs := imx8mp-var-dart-dt8mcustomboard.dtb imx8mp-var-dart-wbe.dtbo
++imx8mp-var-dart-wbe-dt8mcustomboard-basler-isi0-m7-dtbs := imx8mp-var-dart-dt8mcustomboard-basler-isi0-m7.dtb imx8mp-var-dart-wbe.dtbo
++imx8mp-var-dart-wbe-dt8mcustomboard-basler-isi0-dtbs := imx8mp-var-dart-dt8mcustomboard-basler-isi0.dtb imx8mp-var-dart-wbe.dtbo
++imx8mp-var-dart-wbe-dt8mcustomboard-basler-isp0-m7-dtbs := imx8mp-var-dart-dt8mcustomboard-basler-isp0-m7.dtb imx8mp-var-dart-wbe.dtbo
++imx8mp-var-dart-wbe-dt8mcustomboard-basler-isp0-dtbs := imx8mp-var-dart-dt8mcustomboard-basler-isp0.dtb imx8mp-var-dart-wbe.dtbo
++imx8mp-var-dart-wbe-dt8mcustomboard-m7-dtbs := imx8mp-var-dart-dt8mcustomboard-m7.dtb imx8mp-var-dart-wbe.dtbo
++
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-1.x-dt8mcustomboard.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-1.x-dt8mcustomboard-basler-isi0-m7.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-1.x-dt8mcustomboard-basler-isi0.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-1.x-dt8mcustomboard-basler-isp0-m7.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-1.x-dt8mcustomboard-basler-isp0.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-1.x-dt8mcustomboard-m7.dtb
++
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-wbe-dt8mcustomboard.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-wbe-dt8mcustomboard-basler-isi0-m7.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-wbe-dt8mcustomboard-basler-isi0.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-wbe-dt8mcustomboard-basler-isp0-m7.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-wbe-dt8mcustomboard-basler-isp0.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-dart-wbe-dt8mcustomboard-m7.dtb
++
+ dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-som-symphony.dtb
+ dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-som-symphony-2nd-ov5640-m7.dtb
+ dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-som-symphony-2nd-ov5640.dtb
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart.dtsi
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart.dtsi
+@@ -1,13 +1,14 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ /*
+  * Copyright 2019 NXP
+- * Copyright 2020-2023 Variscite Ltd.
++ * Copyright 2020-2024 Variscite Ltd.
+  */
+ 
+ /dts-v1/;
+ 
+ #include <dt-bindings/phy/phy-imx8-pcie.h>
+ #include <dt-bindings/usb/pd.h>
++#include <dt-bindings/net/mxl-8611x.h>
+ #include "imx8mp.dtsi"
+ 
+ / {
+@@ -18,6 +19,15 @@
+ 		ethernet1 = &fec;
+ 	};
+ 
++	iw612_pwrseq: iw612_pwrseq {
++		compatible = "mmc-pwrseq-simple";
++		post-power-on-delay-ms = <100>;
++		power-off-delay-us = <10000>;
++		reset-gpios = <&gpio2 7 GPIO_ACTIVE_LOW>,	/* WIFI_RESET */
++			      <&gpio2 8 GPIO_ACTIVE_LOW>;	/* WIFI_PWR_EN */
++		status = "okay";
++	};
++
+ 	memory@40000000 {
+ 		reg = <0x0 0x40000000 0 0xc0000000>,
+ 		      <0x1 0x00000000 0 0xc0000000>;
+@@ -29,7 +39,6 @@
+ 		regulator-min-microvolt = <3300000>;
+ 		regulator-max-microvolt = <3300000>;
+ 		regulator-enable-ramp-delay = <20000>;
+-		gpio = <&gpio2 20 GPIO_ACTIVE_HIGH>;
+ 		enable-active-high;
+ 		regulator-always-on;
+ 	};
+@@ -42,6 +51,11 @@
+ 		regulator-always-on;
+ 	};
+ 
++	reserved-memory {
++		/* cma region is provided by kernel command line as cma=<size>M */
++		/delete-node/ linux,cma;
++	};
++
+ 	sound-wm8904 {
+ 		compatible = "simple-audio-card";
+ 		simple-audio-card,bitclock-master = <&dailink_master>;
+@@ -106,8 +120,18 @@
+ 			eee-broken-1000t;
+ 			reset-gpios = <&gpio2 11 GPIO_ACTIVE_LOW>;
+ 			reset-assert-us = <10000>;
+-			reset-deassert-us = <20000>;
++			reset-deassert-us = <80000>;
+ 			vddio-supply = <&vddio0>;
++			mxl-8611x,led0_cfg = <(
++				MXL8611X_LEDX_CFG_LINK_UP_RX_ACT_ON |
++				MXL8611X_LEDX_CFG_LINK_UP_TX_ACT_ON |
++				MXL8611X_LEDX_CFG_TRAFFIC_ACT_BLINK_IND
++			)>;
++			mxl-8611x,led1_cfg = <(
++				MXL8611X_LEDX_CFG_LINK_UP_10MB_ON |
++				MXL8611X_LEDX_CFG_LINK_UP_100MB_ON |
++				MXL8611X_LEDX_CFG_LINK_UP_1GB_ON
++			)>;
+ 
+ 			vddio0: vddio-regulator {
+ 				regulator-min-microvolt = <1800000>;
+@@ -117,6 +141,12 @@
+ 	};
+ };
+ 
++ /* Move gpu_reserved to support SOMs with <= 1GB memory */
++&gpu_reserved {
++	reg = <0x0 0x60000000 0 0x10000000>;
++	no-map;
++};
++
+ &i2c1 {
+ 	clock-frequency = <400000>;
+ 	pinctrl-names = "default", "gpio";
+@@ -283,6 +313,11 @@
+ 	assigned-clock-parents = <&clk IMX8MP_SYS_PLL1_80M>;
+ 	uart-has-rtscts;
+ 	status = "okay";
++
++	bluetooth_iw61x: bluetooth_iw61x {
++		compatible = "nxp,88w8987-bt";
++		status = "okay";
++	};
+ };
+ 
+ /* WIFI */
+@@ -296,13 +331,8 @@
+ 	bus-width = <4>;
+ 	non-removable;
+ 	keep-power-in-suspend;
++	mmc-pwrseq = <&iw612_pwrseq>;
+ 	status = "okay";
+-
+-	brcmf: bcrmf@1 {
+-		reg = <1>;
+-		compatible = "brcm,bcm4329-fmac";
+-		laird,regdomain = "US";
+-	};
+ };
+ 
+ /* eMMC */
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-1.x.dts
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-1.x.dts
+@@ -0,0 +1,34 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Device tree overlay to support the DART-MX8M-PLUS 1.x
++ *
++ * Copyright 2024 Variscite Ltd.
++ */
++
++/dts-v1/;
++/plugin/;
++
++#include <dt-bindings/gpio/gpio.h>
++
++&bluetooth_iw61x {
++	status = "disabled";
++};
++
++&iw612_pwrseq {
++	status = "disabled";
++};
++
++&reg_eqos_phy {
++	gpio = <&gpio2 20 GPIO_ACTIVE_HIGH>;
++};
++
++/* WIFI */
++&usdhc1 {
++	mmc-pwrseq = <>;
++
++	brcmf: bcrmf@1 {
++		reg = <1>;
++		compatible = "brcm,bcm4329-fmac";
++		laird,regdomain = "US";
++	};
++};
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-wbe.dts
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-wbe.dts
+@@ -0,0 +1,29 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Device tree overlay to support the DART-MX8M-PLUS 2.0 with WBE (802.15.4)
++ *
++ * Copyright 2024 Variscite Ltd.
++ */
++
++/dts-v1/;
++/plugin/;
++
++&ecspi1 {
++	#address-cells = <1>;
++	#size-cells = <0>;
++	pinctrl-0 = <&pinctrl_ecspi1>;
++
++	/* Disable resistive touch controller on CS0 */
++	ads7846@0 {
++		reg = <0>;
++		status = "disabled";
++	};
++
++	/* Enable 802.15.4 SPI device on CS0 */
++	spidev@0 {
++		reg = <0>;
++		compatible = "var,spidev";
++		spi-max-frequency = <1000000>;
++		status = "okay";
++	};
++};
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isi0-m7.dts
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isi0-m7.dts
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ /*
+  * Copyright 2019 NXP
+- * Copyright 2020-2023 Variscite Ltd.
++ * Copyright 2020-2024 Variscite Ltd.
+  */
+ 
+ #include "imx8mp-var-dart-dt8mcustomboard-basler-isi0.dts"
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isi0.dts
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isi0.dts
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ /*
+  * Copyright 2019 NXP
+- * Copyright 2020-2023 Variscite Ltd.
++ * Copyright 2020-2024 Variscite Ltd.
+  */
+ 
+ #include "imx8mp-var-dart-dt8mcustomboard.dts"
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isi0.dtsi
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isi0.dtsi
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ /*
+  * Copyright 2019 NXP
+- * Copyright 2020-2023 Variscite Ltd.
++ * Copyright 2020-2024 Variscite Ltd.
+  */
+ 
+ &i2c2 {
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isp0-m7.dts
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isp0-m7.dts
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ /*
+  * Copyright 2019 NXP
+- * Copyright 2020-2023 Variscite Ltd.
++ * Copyright 2020-2024 Variscite Ltd.
+  */
+ 
+ #include "imx8mp-var-dart-dt8mcustomboard-basler-isp0.dts"
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isp0.dts
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isp0.dts
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ /*
+  * Copyright 2019 NXP
+- * Copyright 2020-2023 Variscite Ltd.
++ * Copyright 2020-2024 Variscite Ltd.
+  */
+ 
+ #include "imx8mp-var-dart-dt8mcustomboard.dts"
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isp0.dtsi
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-basler-isp0.dtsi
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ /*
+  * Copyright 2019 NXP
+- * Copyright 2020-2023 Variscite Ltd.
++ * Copyright 2020-2024 Variscite Ltd.
+  */
+ 
+ &i2c2 {
+--- a/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-m7.dts
++++ b/arch/arm64/boot/dts/freescale/imx8mp-var-dart-dt8mcustomboard-m7.dts
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+ /*
+  * Copyright 2019 NXP
+- * Copyright 2020-2023 Variscite Ltd.
++ * Copyright 2020-2024 Variscite Ltd.
+  */
+ 
+ #include "imx8mp-var-dart-dt8mcustomboard.dts"
